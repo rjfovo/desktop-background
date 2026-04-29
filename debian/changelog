@@ -1,0 +1,8 @@
+cutefish-desktop-background (1.0-1) UNRELEASED; urgency=medium
+
+  * Initial release - Desktop background service for CutefishOS
+  * Provides independent desktop background display
+  * Supports multi-screen wallpaper and background color
+  * Integrates with Cutefish Settings via D-Bus
+
+ -- CutefishOS <support@cutefishos.com>  Sat, 29 Jan 2022 03:25:58 +0800

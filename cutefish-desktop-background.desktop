@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Cutefish Desktop Background
+Comment=Desktop background service for Cutefish
+Exec=cutefish-desktop-background
+Terminal=false
+Type=Application
+Categories=System;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel
+OnlyShowIn=Cutefish;
