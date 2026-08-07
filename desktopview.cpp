@@ -45,6 +45,11 @@ DesktopView::DesktopView(QScreen *screen, QQuickView *parent)
 {
     m_screenRect = m_screen->geometry().adjusted(0, 0, 1, 1);
     this->setFlag(Qt::FramelessWindowHint);
+    // Qt6 透明窗口必须显式请求 alpha 通道（与 cutefish-desktop 保持一致，
+    // 确保 RHI 渲染器输出 alpha，壁纸层透明区域正确合成）
+    QSurfaceFormat fmt = format();
+    fmt.setAlphaBufferSize(8);
+    setFormat(fmt);
     this->setColor(QColor(Qt::transparent));
 
     // 设置窗口类型为桌面，确保窗口管理器正确处理
@@ -69,7 +74,9 @@ DesktopView::DesktopView(QScreen *screen, QQuickView *parent)
     setProperty("_q_NoFocus", true);
 
     // 设置窗口标志
-    setFlags(flags() | Qt::FramelessWindowHint | Qt::WindowStaysOnBottomHint | Qt::WindowDoesNotAcceptFocus);
+    // 分层桌面：本窗口是纯壁纸层，设置为透明输入（WindowTransparentForInput），
+    // 鼠标点击穿透到上层的 cutefish-filemanager（桌面图标 + 右键菜单层）。
+    setFlags(flags() | Qt::FramelessWindowHint | Qt::WindowStaysOnBottomHint | Qt::WindowDoesNotAcceptFocus | Qt::WindowTransparentForInput);
 
     // 设置图标主题
     QStringList iconThemePaths;
@@ -100,7 +107,8 @@ DesktopView::DesktopView(QScreen *screen, QQuickView *parent)
     setScreen(m_screen);
     setResizeMode(QQuickView::SizeRootObjectToView);
 
-    // 加载壁纸QML
+    // 加载壁纸 QML（此前排查 exec 退出问题时被临时注释，导致壁纸层不渲染壁纸）
+    // QuitLock 问题已通过 setQuitLockEnabled(false) 解决（见 main.cpp），可安全启用
     setSource(QUrl(QStringLiteral("qrc:/qml/Wallpaper.qml")));
 
     onGeometryChanged();
@@ -118,6 +126,17 @@ DesktopView::DesktopView(QScreen *screen, QQuickView *parent)
             KX11Extras::setOnAllDesktops(winId(), true);
         }
     });
+
+    // 软件渲染后端（QT_QUICK_BACKEND=software）依赖 expose 事件开始渲染；
+    // 壁纸层被上层图标层完全遮挡（X11 按矩形判遮挡，不看 alpha）时收不到 expose，
+    // 壁纸内容会一直不渲染（窗口保持 X 初始黑色）。定期强制 update() 驱动渲染。
+    // （实测：会话启动/重启后桌面窗口常收不到 expose，此定时器是壁纸能显示的关键。）
+    QTimer *renderTimer = new QTimer(this);
+    renderTimer->setInterval(500);
+    connect(renderTimer, &QTimer::timeout, this, [this]() {
+        update();
+    });
+    renderTimer->start();
 }
 
 DesktopView::~DesktopView()
